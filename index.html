@@ -1,0 +1,408 @@
+ <!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#f8f9fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <title>Fuel Master</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            /* iOS System Colors */
+            --primary: #007aff; 
+            --secondary: #5856d6; 
+            --bg: #f2f2f7; 
+            --card: #ffffff; 
+            --text: #1c1c1e; 
+            --border: #c6c6c8; 
+            --success: #34c759; 
+            --warning: #ff9500;
+            --danger: #ff3b30;
+            --muted: #8e8e93;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { 
+                --bg: #000000; 
+                --card: #1c1c1e; 
+                --text: #ffffff; 
+                --border: #38383a; 
+                --muted: #98989d;
+            }
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            background: var(--bg); color: var(--text); margin: 0; 
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(90px + env(safe-area-inset-bottom));
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none; /* Prevent selection on UI elements */
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Allow selection in inputs */
+        input, select { -webkit-user-select: auto; user-select: auto; }
+
+        .header { 
+            background: linear-gradient(135deg, var(--primary), var(--secondary)); 
+            color: white; padding: 50px 20px 30px; 
+            border-radius: 0 0 35px 35px; text-align: center; 
+            box-shadow: 0 10px 30px rgba(0, 122, 255, 0.2);
+        }
+
+        .app-container { padding: 20px; max-width: 500px; margin: auto; }
+
+        .card { 
+            background: var(--card); border-radius: 20px; padding: 20px; 
+            border: 0.5px solid var(--border); margin-bottom: 20px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.02);
+        }
+        
+        label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 12px 0 6px 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        input, select { 
+            width: 100%; padding: 16px; border-radius: 14px; border: 1px solid var(--border); 
+            background: var(--bg); color: var(--text); 
+            font-size: 16px; /* 16px prevents zoom on iOS */
+            box-sizing: border-box; outline: none; transition: 0.3s;
+            -webkit-appearance: none;
+        }
+
+        input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2); }
+
+        .btn-main { 
+            width: 100%; padding: 18px; background: var(--primary); color: white; border: none; 
+            border-radius: 14px; font-weight: 600; font-size: 17px; margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0, 122, 255, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .btn-main:active { transform: scale(0.97); opacity: 0.8; }
+
+        /* Progress Bar */
+        .progress-container { background: var(--bg); height: 12px; border-radius: 6px; margin: 15px 0; overflow: hidden; border: 0.5px solid var(--border); }
+        .progress-bar { background: var(--success); height: 100%; width: 0%; transition: width 0.8s cubic-bezier(0.1, 0.7, 1.0, 0.1); border-radius: 6px; }
+
+        /* iOS Glassmorphism Bottom Tab Bar */
+        .tab-bar { 
+            position: fixed; bottom: 0; width: 100%; 
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            display: flex; justify-content: space-around;
+            padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); 
+            border-top: 0.5px solid var(--border); z-index: 1000;
+        }
+        @media (prefers-color-scheme: dark) { .tab-bar { background: rgba(28, 28, 30, 0.85); } }
+
+        .tab-item { color: var(--muted); text-align: center; flex: 1; font-size: 11px; font-weight: 500; transition: color 0.3s; }
+        .tab-item.active { color: var(--primary); }
+        .tab-item i { display: block; font-size: 22px; margin-bottom: 4px; }
+
+        .section { display: none; }
+        .active-section { display: block; animation: iosFadeIn 0.3s ease-out; }
+        @keyframes iosFadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+
+        .history-item { 
+            display: flex; justify-content: space-between; align-items: center; padding: 16px 0; 
+            border-bottom: 0.5px solid var(--border); 
+        }
+        .history-item:last-child { border-bottom: none; }
+
+        /* iOS Style Toast Notification */
+        #toast {
+            visibility: hidden; min-width: 250px; background-color: var(--card); color: var(--text);
+            text-align: center; border-radius: 20px; padding: 16px; position: fixed; z-index: 2000;
+            left: 50%; top: 50px; transform: translateX(-50%); font-weight: 600;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15); border: 0.5px solid var(--border);
+            opacity: 0; transition: opacity 0.3s, top 0.3s;
+        }
+        #toast.show { visibility: visible; opacity: 1; top: 70px; }
+    </style>
+</head>
+<body>
+
+<div id="toast">Message</div>
+
+<div class="header">
+    <h2 style="margin:0; font-size: 32px; font-weight: 700;">Fuel Master</h2>
+    <p style="margin:6px 0 0; opacity:0.9; font-size:16px;">ප්‍රමුඛතම වාහන සහායක</p>
+</div>
+
+<div class="app-container">
+    
+    <div id="mainSec" class="section active-section">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+                <span style="font-size:15px; font-weight:600">Next Service In</span>
+                <span id="serviceLeft" style="color:var(--primary); font-weight:700; font-size: 15px;">-- KM</span>
+            </div>
+            <div class="progress-container"><div id="serviceBar" class="progress-bar"></div></div>
+            <button onclick="updateService()" style="background:none; border:none; color:var(--primary); font-size:14px; font-weight:500; padding:0;">Update Service Target</button>
+        </div>
+
+        <div class="card" style="padding:15px">
+            <h4 style="margin: 0 0 10px 5px; color: var(--muted); font-size: 12px; text-transform: uppercase;">Cost History (LKR)</h4>
+            <canvas id="expenseChart" height="160"></canvas>
+        </div>
+
+        <div class="card">
+            <label>වාහනය (Vehicle)</label>
+            <select id="vSelect" onchange="haptic()"></select>
+            
+            <label>ගමන් කළ දුර (KM)</label>
+            <input type="number" id="dist" inputmode="decimal" placeholder="Eg: 50.5">
+            
+            <label>ඉන්ධන ලීටරයක මිල (LKR)</label>
+            <input type="number" id="price" inputmode="decimal" placeholder="Eg: 346">
+            
+            <button class="btn-main" onclick="calculate()">ගණනය කරන්න</button>
+        </div>
+    </div>
+
+    <div id="labSec" class="section">
+        <div class="card">
+            <h3 style="margin-top:0;">Real-Time Efficiency</h3>
+            <p style="font-size: 13px; color: var(--muted); margin-bottom: 20px;">Calculate exactly how many kilometers your vehicle is doing per liter.</p>
+            
+            <label>ගමන් කළ දුර (KM)</label>
+            <input type="number" id="labDist" inputmode="decimal" placeholder="Eg: 120">
+            
+            <label>වැයවූ ඉන්ධන ප්‍රමාණය (L)</label>
+            <input type="number" id="labFuel" inputmode="decimal" placeholder="Eg: 10">
+            
+            <button class="btn-main" style="background:var(--success); box-shadow: 0 5px 15px rgba(52, 199, 89, 0.3);" onclick="calcEff()">Update Efficiency</button>
+        </div>
+    </div>
+
+    <div id="histSec" class="section">
+        <div class="card">
+            <h3 style="margin-top:0">Recent Trips</h3>
+            <div id="hList" style="max-height: 500px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 5px;"></div>
+            <button onclick="clearAll()" style="width:100%; border:none; background:var(--bg); padding:15px; border-radius: 12px; color:var(--danger); margin-top:20px; font-size:15px; font-weight:600; transition: 0.2s;">
+                <i class="fas fa-trash-alt"></i> Clear All History
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="tab-bar">
+    <div class="tab-item active" onclick="tab('main', this)"><i class="fas fa-calculator"></i>Calc</div>
+    <div class="tab-item" onclick="tab('lab', this)"><i class="fas fa-flask"></i>Efficiency</div>
+    <div class="tab-item" onclick="tab('hist', this)"><i class="fas fa-history"></i>History</div>
+</div>
+
+<script>
+    // Variables & Initial Data
+    let vList = JSON.parse(localStorage.getItem('vList')) || [{n: "Car (Default)", e: 12}, {n: "Bike (Default)", e: 45}];
+    let historyData = JSON.parse(localStorage.getItem('fHist')) || [];
+    let serviceLimit = parseFloat(localStorage.getItem('sLimit')) || 5000;
+    let currentUsage = parseFloat(localStorage.getItem('cUsage')) || 0;
+    let myChart = null;
+
+    // Initialization
+    window.onload = function() {
+        renderV(); 
+        renderH(); 
+        updateUI(); 
+        drawChart();
+        document.getElementById('price').value = localStorage.getItem('lastP') || "";
+    };
+
+    // Haptic Feedback for iOS/Android
+    function haptic() { if(window.navigator.vibrate) window.navigator.vibrate(15); }
+
+    // iOS Style Toast Notification
+    function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.innerText = message;
+        toast.className = "show";
+        setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+    }
+
+    // Tab Navigation
+    function tab(t, el) {
+        haptic();
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active-section'));
+        document.querySelectorAll('.tab-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById(t + 'Sec').classList.add('active-section');
+    }
+
+    // Render Vehicles in Dropdown
+    function renderV() {
+        document.getElementById('vSelect').innerHTML = vList.map(v => `<option value="${v.e}">${v.n} (${v.e} km/L)</option>`).join('');
+    }
+
+    // Main Calculator Logic
+    function calculate() {
+        haptic();
+        const e = parseFloat(document.getElementById('vSelect').value);
+        const d = parseFloat(document.getElementById('dist').value);
+        const p = parseFloat(document.getElementById('price').value);
+
+        if(!d || !p) {
+            showToast("කරුණාකර දුර සහ මිල ඇතුලත් කරන්න!");
+            return;
+        }
+
+        const l = (d / e).toFixed(2);
+        const c = (l * p).toFixed(0);
+        
+        // Add to history
+        historyData.unshift({ 
+            date: new Date().toLocaleDateString('en-GB', {day:'numeric', month:'short'}), 
+            cost: c, 
+            dist: d, 
+            fuel: l 
+        });
+        
+        currentUsage += d;
+        
+        // Save to LocalStorage
+        localStorage.setItem('fHist', JSON.stringify(historyData));
+        localStorage.setItem('cUsage', currentUsage);
+        localStorage.setItem('lastP', p);
+
+        // Update App state
+        document.getElementById('dist').value = ""; // clear input
+        updateUI(); 
+        renderH(); 
+        drawChart();
+        
+        showToast(`සාර්ථකයි! සම්පූර්ණ වියදම: රු. ${parseFloat(c).toLocaleString()}`);
+    }
+
+    // Update Service Progress Bar
+    function updateUI() {
+        const left = serviceLimit - currentUsage;
+        const per = (currentUsage / serviceLimit) * 100;
+        document.getElementById('serviceLeft').innerText = (left > 0 ? Math.round(left) : 0) + " KM Left";
+        
+        const bar = document.getElementById('serviceBar');
+        bar.style.width = Math.min(per, 100) + "%";
+        
+        if (per > 90) bar.style.background = "var(--danger)";
+        else if (per > 75) bar.style.background = "var(--warning)";
+        else bar.style.background = "var(--success)";
+    }
+
+    // Update Next Service Target
+    function updateService() {
+        haptic();
+        let limit = prompt("Enter Next Service Target (KM):", serviceLimit);
+        if(limit && !isNaN(limit)) {
+            currentUsage = 0; 
+            serviceLimit = parseFloat(limit);
+            localStorage.setItem('cUsage', currentUsage); 
+            localStorage.setItem('sLimit', serviceLimit);
+            updateUI();
+            showToast("Service Target Updated!");
+        }
+    }
+
+    // Calculate Real Efficiency
+    function calcEff() {
+        haptic();
+        const d = parseFloat(document.getElementById('labDist').value);
+        const f = parseFloat(document.getElementById('labFuel').value);
+        
+        if(d && f) {
+            const res = (d / f).toFixed(1);
+            let vn = prompt(`New Efficiency is ${res} km/L.\nWhat is the vehicle name?`, "My Car");
+            
+            if(vn) {
+                let v = vList.find(x => x.n.toLowerCase() === vn.toLowerCase());
+                if(v) v.e = res; 
+                else vList.push({n: vn, e: res});
+                
+                localStorage.setItem('vList', JSON.stringify(vList));
+                renderV(); 
+                document.getElementById('labDist').value = "";
+                document.getElementById('labFuel').value = "";
+                showToast("Efficiency Updated Successfully!");
+            }
+        } else {
+            showToast("කරුණාකර අගයන් ඇතුලත් කරන්න!");
+        }
+    }
+
+    // Draw / Update Chart
+    function drawChart() {
+        const ctx = document.getElementById('expenseChart').getContext('2d');
+        
+        // Handle empty data
+        let chartData = historyData.length > 0 ? historyData : [{date: 'No Data', cost: 0}];
+        const data = [...chartData].reverse().slice(-7); // Last 7 records
+        
+        if (myChart) { myChart.destroy(); } // Destroy old chart before re-drawing
+        
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: data.map(h => h.date),
+                datasets: [{ 
+                    data: data.map(h => h.cost), 
+                    borderColor: '#007aff', 
+                    borderWidth: 3,
+                    tension: 0.4, 
+                    fill: true, 
+                    backgroundColor: 'rgba(0, 122, 255, 0.1)', 
+                    pointRadius: 4, 
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: '#007aff',
+                    pointBorderWidth: 2
+                }]
+            },
+            options: { 
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }, 
+                scales: { 
+                    y: { display: false, beginAtZero: true }, 
+                    x: { grid: { display: false }, ticks: { font: { size: 10, family: '-apple-system' } } } 
+                } 
+            }
+        });
+    }
+
+    // Render History List
+    function renderH() {
+        const list = document.getElementById('hList');
+        if(historyData.length === 0) { 
+            list.innerHTML = `
+                <div style="text-align:center; padding:40px 20px; color:var(--muted);">
+                    <i class="fas fa-receipt" style="font-size: 40px; margin-bottom: 15px; opacity: 0.5;"></i>
+                    <p>No history found yet.</p>
+                </div>`; 
+            return; 
+        }
+        
+        list.innerHTML = historyData.map(h => `
+            <div class="history-item">
+                <div>
+                    <div style="font-weight:600; font-size:15px; margin-bottom:4px;">${h.date}</div>
+                    <div style="color:var(--muted); font-size:12px;">${h.dist} km • ${h.fuel} L</div>
+                </div>
+                <div style="font-weight:700; font-size:16px;">Rs ${parseInt(h.cost).toLocaleString()}</div>
+            </div>
+        `).join('');
+    }
+
+    // Clear All Data
+    function clearAll() { 
+        if(confirm("Are you sure you want to delete all history? This cannot be undone.")) { 
+            localStorage.removeItem('fHist');
+            localStorage.removeItem('cUsage');
+            location.reload(); 
+        } 
+    }
+</script>
+</body>
+</html>
